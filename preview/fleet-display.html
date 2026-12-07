@@ -1,0 +1,299 @@
+<div id="esp32-fleet-preview" class="viz-dotted-background">
+  <div class="viz-row fleet-controls">
+    <label class="form-label">
+      模拟场景
+      <select class="form-select">
+        <option value="normal">全部在线</option>
+        <option value="offline">单台离线</option>
+        <option value="stress">大流量 · 多台离线</option>
+        <option value="capacity">99 台全部在线</option>
+        <option value="idle">全部在线 · 零流量</option>
+        <option value="noOnline">全部离线</option>
+        <option value="staleShort">数据断流 · 12 秒</option>
+        <option value="staleLong">数据断流 · 4 分钟</option>
+      </select>
+    </label>
+    <div class="viz-row" role="group" aria-label="显示比例">
+      <button type="button" class="btn" data-scale="1" aria-pressed="false">1× 原尺寸</button>
+      <button type="button" class="btn" data-scale="2" aria-pressed="true">2× 放大</button>
+    </div>
+  </div>
+  <figure>
+    <canvas width="128" height="160" role="img" aria-label="128×160 节点总览"></canvas>
+    <figcaption aria-live="polite">概念预览 · 128 × 160 · 实际数据快照</figcaption>
+  </figure>
+</div>
+<style>
+  #esp32-fleet-preview { display: grid; justify-items: center; gap: 14px; padding: 16px 0; }
+  #esp32-fleet-preview .fleet-controls { justify-content: center; align-items: end; }
+  #esp32-fleet-preview .form-label { margin: 0; }
+  #esp32-fleet-preview figure { display: grid; justify-items: center; gap: 10px; margin: 0; }
+  #esp32-fleet-preview canvas {
+    --lcd-scale: 2;
+    width: calc(128px * var(--lcd-scale));
+    height: calc(160px * var(--lcd-scale));
+    display: block;
+    image-rendering: pixelated;
+    outline: 1px solid light-dark(#abaeb3, #48555c);
+  }
+  #esp32-fleet-preview figcaption { color: light-dark(#525862, #b4bac3); font: 12px system-ui, sans-serif; }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('esp32-fleet-preview');
+  const canvas = root.querySelector('canvas');
+  const caption = root.querySelector('figcaption');
+  const selector = root.querySelector('select');
+  const scaleButtons = root.querySelectorAll('[data-scale]');
+  const ctx = canvas.getContext('2d');
+
+  const palette = {
+    background: '#050a0d', surface: '#1b2c34', divider: '#49616b',
+    white: '#f7fbff', secondary: '#bac8cc', inactive: '#97a9ae',
+    rx: '#79efff', tx: '#ffe477', inactiveRx: '#91aeb3', inactiveTx: '#b9af8e',
+    live: '#83f6bc', warning: '#ff9954', danger: '#ff827d'
+  };
+
+  const headerRule = 20;
+  const cardGap = 4;
+  const speedTop = headerRule + 1 + cardGap;
+  const todayTop = 93;
+  const footerRule = 145;
+
+  const KiB = 1024;
+  const MiB = KiB ** 2;
+  const GiB = KiB ** 3;
+  const TiB = KiB ** 4;
+  const captured = {
+    total: 9, online: 9, rx: 31262, tx: 16771,
+    dayRx: 11175076056, dayTx: 13341240223,
+    offline: [],
+    topUpload: { name: 'Taipei101', rate: 11191 }
+  };
+  const snapshots = {
+    normal: captured,
+    offline: {
+      ...captured, online: 8, rx: 17987, tx: 5580, offline: ['Taipei101'],
+      topUpload: { name: 'BreaCloud', rate: 1087 }
+    },
+    stress: {
+      total: 12, online: 10, rx: 185 * MiB, tx: 210 * MiB,
+      dayRx: Math.round(0.49 * TiB), dayTx: 0.75 * TiB,
+      offline: ['Singapore-Edge-Transit-01', 'Taipei101'],
+      topUpload: { name: 'Tokyo-Edge-Uplink-02', rate: 145 * MiB }
+    },
+    capacity: {
+      ...captured, total: 99, online: 99, rx: 990, tx: 10 * GiB,
+      topUpload: { name: 'Taipei101', rate: GiB }
+    },
+    idle: { ...captured, rx: 0, tx: 0, topUpload: null },
+    noOnline: {
+      ...captured, total: 2, online: 0, rx: 0, tx: 0,
+      offline: ['Taipei101', 'BreaCloud'], topUpload: null
+    }
+  };
+  const staleSeconds = { staleShort: 12, staleLong: 240 };
+  const captions = {
+    normal: '实际数据快照',
+    offline: '模拟单台离线',
+    stress: '模拟大流量和多台离线',
+    capacity: '模拟两位数在线数',
+    idle: '模拟全部在线、零流量',
+    noOnline: '模拟全部离线',
+    staleShort: '模拟断流 12 秒，保留最后读数',
+    staleLong: '模拟断流 4 分钟，保留最后读数'
+  };
+
+  let scene = 'normal';
+  let lastSnapshot = 'normal';
+  let scale = 2;
+
+  function quantity(bytes, perSecond = false) {
+    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+    let value = bytes;
+    let unitIndex = 0;
+    while (value >= KiB && unitIndex < units.length - 1) {
+      value /= KiB;
+      unitIndex++;
+    }
+
+    let decimals = unitIndex === 0 || value >= 100 ? 0 : value >= 10 ? 1 : 2;
+    let number = String(Number(value.toFixed(decimals)));
+    while (number.length > 4 && decimals > 0) {
+      number = String(Number(value.toFixed(--decimals)));
+    }
+    if (Number(number) >= KiB && unitIndex < units.length - 1) {
+      number = '1';
+      unitIndex++;
+    }
+    const unit = units[unitIndex] + (perSecond ? '/s' : '');
+    return { number, unit, label: number + ' ' + unit };
+  }
+
+  function box(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function font(size, weight = 'normal', family = 'system-ui') {
+    return weight + ' ' + size + 'px ' + family;
+  }
+
+  function width(value, face) {
+    ctx.font = face;
+    return Math.ceil(ctx.measureText(value).width);
+  }
+
+  function text(value, x, y, face, color, align = 'left') {
+    ctx.font = face;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = align;
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+  }
+
+  function shorten(value, available, face) {
+    if (width(value, face) <= available) return value;
+    const glyphs = Array.from(value);
+    while (glyphs.length && width(glyphs.join('') + '..', face) > available) glyphs.pop();
+    return width('..', face) <= available ? glyphs.join('') + '..' : '';
+  }
+
+  function arrow(x, y, up, color) {
+    box(x + 2, y, 1, 7, color);
+    box(x + 1, y + (up ? 1 : 5), 3, 1, color);
+    box(x, y + (up ? 2 : 4), 5, 1, color);
+  }
+
+  function render() {
+    const snapshot = snapshots[lastSnapshot];
+    const { total, online, dayTx, dayRx, topUpload } = snapshot;
+    const age = staleSeconds[scene];
+    const stale = age !== undefined;
+    const offlineCount = total - online;
+    const status = stale ? 'STALE' : 'LIVE';
+    const statusColor = stale ? palette.warning : palette.live;
+    const onlineColor = stale ? palette.inactive : offlineCount > 0 ? palette.danger : palette.white;
+    const dataColor = stale ? palette.inactive : palette.white;
+    const txColor = stale ? palette.inactiveTx : palette.tx;
+    const rxColor = stale ? palette.inactiveRx : palette.rx;
+    const label = font(8, 'bold');
+    const small = font(8);
+    const nodeFont = font(8, 'bold');
+    const headerNumber = font(13, 'bold', 'monospace');
+    const speedNumber = font(18, 'normal', 'monospace');
+    const dailyNumber = font(18, 'normal', 'monospace');
+    const dailyPart = font(9);
+    const tx = quantity(snapshot.tx, true);
+    const rx = quantity(snapshot.rx, true);
+    const todayTx = quantity(dayTx);
+    const todayRx = quantity(dayRx);
+    const todayTotal = quantity(dayTx + dayRx);
+
+    box(0, 0, 128, 160, palette.background);
+    const statusStart = 120 - width(status, label);
+    const onlineCount = online + '/' + total;
+    const onlineLabelStart = 12 + width(onlineCount, headerNumber);
+    const onlineLabel = onlineLabelStart + width('ONLINE', label) + 4 <= statusStart - 7 ? 'ONLINE' : 'ON';
+    text(onlineCount, 8, 15, headerNumber, onlineColor);
+    text(onlineLabel, onlineLabelStart, 15, label, onlineColor);
+    box(statusStart - 7, 10, 4, 4, statusColor);
+    text(status, 120, 15, label, statusColor, 'right');
+    box(8, headerRule, 112, 1, palette.divider);
+
+    box(8, speedTop, 112, todayTop - speedTop - cardGap, palette.surface);
+    for (const [x, up, direction, rate, color] of [
+      [8, true, 'TX', tx, txColor], [64, false, 'RX', rx, rxColor]
+    ]) {
+      arrow(x + 4, 32, up, color);
+      text(direction, x + 12, 39, label, color);
+      text(rate.unit, x + 51, 39, small, palette.secondary, 'right');
+      text(rate.number, x + 4, 57, speedNumber, dataColor);
+    }
+    box(64, 29, 1, 33, palette.divider);
+    box(12, 64, 104, 1, palette.divider);
+
+    const topLabel = font(8, 'bold', 'sans-serif');
+    const topValue = font(10, 'bold', 'sans-serif');
+    arrow(11, 71, true, txColor);
+    text('TOP', 18, 78, topLabel, txColor);
+    const topNameX = 21 + width('TOP', topLabel);
+    const hasTop = topUpload !== null && topUpload.rate > 0;
+    const topRate = hasTop ? quantity(topUpload.rate, true).label : '';
+    const topName = hasTop ? topUpload.name : online > 0 ? 'IDLE' : '--';
+    text(shorten(topName, 118 - topNameX, topValue), topNameX, 78, topValue, dataColor);
+    if (hasTop) text(topRate, 118, 87, small, dataColor, 'right');
+
+    box(8, todayTop, 112, footerRule - todayTop - cardGap, palette.surface);
+    text('TODAY', 12, 111, label, palette.secondary);
+    text(todayTotal.unit, 116, 111, small, palette.secondary, 'right');
+    text(todayTotal.number, 112 - width(todayTotal.unit, small), 112, dailyNumber, dataColor, 'right');
+    box(12, 117, 104, 1, palette.divider);
+    for (const [x, up, total, color] of [[8, true, todayTx, txColor], [64, false, todayRx, rxColor]]) {
+      arrow(x + 5, 125, up, color);
+      const face = width(total.label, dailyPart) <= 41 ? dailyPart : small;
+      text(total.label, x + 13, 132, face, dataColor);
+    }
+
+    let footerDescription = '';
+    if (stale || offlineCount > 0) box(8, footerRule, 112, 1, palette.divider);
+    if (stale) {
+      const ageLabel = age >= 60 ? Math.floor(age / 60) + 'm' : age + 's';
+      text('RECONNECTING', 8, 157, label, palette.warning);
+      text(ageLabel, 120, 157, label, palette.warning, 'right');
+      footerDescription = '正在重新连接，断流 ' + age + ' 秒。';
+    } else if (offlineCount > 0) {
+      text('OFF:', 8, 157, label, palette.danger);
+      const additional = offlineCount > 1 ? '+' + (offlineCount - 1) : '';
+      const offlineNameRight = additional ? 116 - width(additional, label) : 120;
+      const nameX = 11 + width('OFF:', label);
+      text(shorten(snapshot.offline[0], offlineNameRight - nameX, nodeFont), nameX, 157, nodeFont, palette.white);
+      if (additional) text(additional, 120, 157, label, palette.danger, 'right');
+      footerDescription = '离线节点 ' + snapshot.offline.join('、') + '。';
+    }
+
+    const topDescription = hasTop ? '上行最高节点 ' + topUpload.name + '，' + topRate + '。' :
+      online > 0 ? '在线节点没有上行流量。' : '当前没有在线节点。';
+    canvas.setAttribute('aria-label',
+      captions[scene] + '。' + onlineCount + ' 台在线，上行 ' + tx.label + '，下行 ' + rx.label + '。' +
+      topDescription + '今日总流量 ' + todayTotal.label + '，上行 ' + todayTx.label + '，下行 ' + todayRx.label + '。' +
+      footerDescription
+    );
+    canvas.dataset.tooltip = (hasTop ? topUpload.name + ' · 上行 ' + topRate + '。' : '') + footerDescription;
+    caption.textContent = '概念预览 · 128 × 160 · ' + captions[scene];
+    selector.value = scene;
+    canvas.style.setProperty('--lcd-scale', scale);
+    for (const button of scaleButtons) button.setAttribute('aria-pressed', String(Number(button.dataset.scale) === scale));
+  }
+
+  function restore(state) {
+    const saved = state?.privateContent;
+    if (Object.hasOwn(captions, saved?.scene) && Object.hasOwn(snapshots, saved?.lastSnapshot)) {
+      scene = saved.scene;
+      lastSnapshot = Object.hasOwn(snapshots, scene) ? scene : saved.lastSnapshot;
+    }
+    if (saved?.scale === 1 || saved?.scale === 2) scale = saved.scale;
+    render();
+  }
+
+  function save() {
+    window.openai?.setWidgetState?.({ privateContent: { scene, lastSnapshot, scale } })?.catch(() => {});
+  }
+
+  selector.addEventListener('change', () => {
+    scene = selector.value;
+    if (Object.hasOwn(snapshots, scene)) lastSnapshot = scene;
+    render();
+    save();
+  });
+  for (const button of scaleButtons) {
+    button.addEventListener('click', () => {
+      scale = Number(button.dataset.scale);
+      render();
+      save();
+    });
+  }
+  window.addEventListener('openai:set_globals', event => restore(event.detail?.globals?.widgetState));
+  restore(window.openai?.widgetState);
+})();
+</script>

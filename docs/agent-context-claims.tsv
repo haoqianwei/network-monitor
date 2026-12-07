@@ -1,0 +1,68 @@
+文件	原文行	陈述	分类	处理或证据
+docs/firmware-implementation-plan.md	3	首版塔式布局、扫码配网、WSS、同网段授权管理和试连	代码或类型已表达	app.c、config.html、portal.c、display.h；实板流程写入操作指南
+docs/firmware-implementation-plan.md	9	外壳按 SuperMini；ROM 已读出 ESP32-C3 v0.4、4 MB；本机串口	不可自动化判断	保留板卡实测与串口可能变化的事实；移除本机端口硬编码
+docs/firmware-implementation-plan.md	10	1.8 英寸、128×160、ST7735B、SPI、3.3 V；实际色序和偏移	可强制执行	panel.h 固定分辨率、Kconfig 板级设置；丝印和实际颜色需实机
+docs/firmware-implementation-plan.md	11	公开默认 WSS、无需鉴权、样本约 9.7 KB，每 1–3 秒	代码或类型已表达	默认 URL 在 portal.h；连接与报文观测属于当时记录；不把采样值当阈值
+docs/firmware-implementation-plan.md	12	断流先于离线与 TX；趋势、今日流量固定下部	可强制执行	display-host.c 的状态色和真实像素、刷新区域与压力检查
+docs/firmware-implementation-plan.md	14	外仓屏幕规格与外壳文件链接	不可自动化判断	实物证据；用仓库内的原始引脚参考图和照片替代跨仓路径
+docs/firmware-implementation-plan.md	18–28	接线照片、导线颜色、供电和默认 GPIO	不可自动化判断	保留照片、颜色对应与 3V3/GND；可配置的 GPIO 默认以 Kconfig 为准
+docs/firmware-implementation-plan.md	18	4 MHz 起测；实测颜色、方向与长期刷新后调速	不可自动化判断	Kconfig 提供 SPI 频率和诊断开关；实际调校保留在操作指南
+docs/firmware-implementation-plan.md	30	GPIO2、8 启动绑带，GPIO9 上电后用于 BOOT，USB 引脚预留	不可自动化判断	保留实物绑带约束与 USB 功能说明；按钮脚默认由 Kconfig 管理
+docs/firmware-implementation-plan.md	34	ESP-IDF 5.5.x、ESP32-C3、原生 IDF 网络与 SPI、内嵌 HTML、依赖锁	可强制执行	CI 固定 Espressif v5.5.4、编译并检查 lock 无漂移；main/CMakeLists.txt 声明内嵌
+docs/firmware-implementation-plan.md	38–42	模块职责、旧模块名、可在主机编译的解析器	代码或类型已表达	现行 CMake 源清单与 app/feed/panel/portal/display/fleet 头文件；删除旧命名
+docs/firmware-implementation-plan.md	44	单槽覆盖邮箱、SPI 管理、配置保存、回调做有界接收	代码或类型已表达	feed_sample_t 与 display_view_t、队列容量 1、xQueueOverwrite、WS_MESSAGE_LIMIT、panel_wait
+docs/firmware-implementation-plan.md	48	NVS 初启判定、随机热点名密码、WPA2 和二维码	代码或类型已表达	app.c、display.c 和 ESP-IDF Wi-Fi 配置；使用方式仅放操作指南
+docs/firmware-implementation-plan.md	48	二维码整数缩放，四模块白边，尽量 3 px	可强制执行	display-host.c 验证 21/33 模块和越界保护；扫描可用性需实机
+docs/firmware-implementation-plan.md	49	SoftAP DNS/HTTP、2.4 GHz、手机自动弹页与手动地址	不可自动化判断	地址和流程可从 app/portal/config.html 维护，手机弹页和手动入口留作实物验收
+docs/firmware-implementation-plan.md	50	AP+STA 在获得 IP 后保存，坏密码保留配置，手机掉线后能重查	代码或类型已表达	app.c Wi-Fi 试连、保存与回退，页面状态来自真实 API；加实机验收
+docs/firmware-implementation-plan.md	51	短按 IP、长按配对窗口、同网段读、来源校验、重配网与 Wi-Fi 恢复	代码或类型已表达	app.c tick_button/tick_wifi、portal.c access_from/valid_origin；用户操作留指南
+docs/firmware-implementation-plan.md	52	新 WSS 通过校时、TLS、握手及有效快照后提交，失败回滚	代码或类型已表达	app.c tick_feed/reject_url 与 feed API；重启确认和回滚列入操作指南实测
+docs/firmware-implementation-plan.md	54	组件名和上游链接；手机自动弹页与手动地址都验收	代码或类型已表达	组件依赖以 CMake 和 lock 为准；上游链接由各依赖拥有
+docs/firmware-implementation-plan.md	58	STA 后 SNTP、SSL 校验证书主机名、关闭 modem sleep、15 秒超时	代码或类型已表达	app.c tick_clock/start_wifi、feed.c 配置及 sdkconfig.defaults；硬件联调留验收
+docs/firmware-implementation-plan.md	58	1/2/4 秒退避到 30 秒，加抖动，有效快照清除	可强制执行	feed_retry_delay_us 形成可测接口；边界主机测试；有效快照重置仍在 app.c
+docs/firmware-implementation-plan.md	58	仅 WSS URL；当前端点无鉴权	代码或类型已表达	portal.c 的 URL 验证与 feed.c 连接配置；不写入额外指令
+docs/firmware-implementation-plan.md	59	32 KiB、有界分块、offset/len/opcode/FIN、控制帧可插入	可强制执行	ws_message_t + host.c 边界、分块、控制帧、坏 offset；当前读块 4 KiB 取代旧 2 KiB
+docs/firmware-implementation-plan.md	59	超限和错误消息写计数日志；99/99 只代表显示压力	代码或类型已表达	当前 feed.c 限频告警；实测包大小与显示压力各有验证，不要求不存在的计数器
+docs/firmware-implementation-plan.md	60	coreJSON 校验、uint64_t 溢出、空数组有效、字段缺失或错误	可强制执行	fleet_snapshot_t + fleet_tests；无效快照不能改写汇总；旧分母项不在当前固件显示
+docs/firmware-implementation-plan.md	61	有效快照的单调时间、首份前等待、断连/十秒进入 STALE、新快照恢复	可强制执行	feed_sample_t/feed_sample_stale 和边界测试；app.c 管状态；渲染增量检查
+docs/firmware-implementation-plan.md	65	在线节点计数和总数	可强制执行	fleet_tests 验证 online / total；display-host 验证压力场景
+docs/firmware-implementation-plan.md	66	实时 TX/RX 仅汇总在线节点	可强制执行	主机聚合测试给离线节点较高实时流量
+docs/firmware-implementation-plan.md	67	TOP 在线 TX 最大、并列按 ID，零速 IDLE、无在线 --	可强制执行	fleet_tests 并列排序；display.c 的视图逻辑和空态/离线测试
+docs/firmware-implementation-plan.md	68	今日全体节点 TX/RX、总计、依服务端日期	可强制执行	host.c 含离线日计数；display-host.c 总计与饱和；设备不另算日期
+docs/firmware-implementation-plan.md	69	离线首个名称及剩余数；到期 0–7 且具日期，离线优先	可强制执行	expiry_tests 锁定现有非空日期字段语义，屏幕优先级用像素检测；没有增设到期提示
+docs/firmware-implementation-plan.md	71	WebSocket、SNTP、CA、coreJSON 上游引用	代码或类型已表达	CMake、sdkconfig、组件 lock 和许可证保有来源；不复制引用索引
+docs/firmware-implementation-plan.md	75	通过 esp_lcd SPI，方向/色序/偏移在板级，纯色边框实测	可强制执行	panel.c、Kconfig、DISPLAY_TEST；实体检测由上板操作者完成
+docs/firmware-implementation-plan.md	76	两块 128×16 RGB565、8 KiB、DMA 完成后复用	可强制执行	display.c 编译期 DMA 预算；panel.c 等待传输；不重复文字预算
+docs/firmware-implementation-plan.md	76	换页全刷，平时局刷，断流显示年龄	可强制执行	display-host.c 增量帧与全量画面逐像素等价，记录刷屏行数
+docs/firmware-implementation-plan.md	76	24 格、每 1.25 秒取峰值、空格区分缺样	可强制执行	fleet.h 定义，history_tests 验证窗口、最大值、零值、双方向缺样和覆盖
+docs/firmware-implementation-plan.md	77	点阵真实像素宽、8 px、方向几何、长名称截断	可强制执行	现有字体数据与测宽函数，长文本、告警颜色范围和语义像素检查；实屏阅读保留
+docs/firmware-implementation-plan.md	78	白、浅绿、浅蓝、橙、珊瑚红及非颜色信号，侧视需实测	可强制执行	生产色板和标签；压力渲染校验状态色、位置和无侵入；侧视仍现场测
+docs/firmware-implementation-plan.md	79	首板记录体积、堆连续空间、解析和 SPI 时间；先验证 9 节点与 32 KiB	不可自动化判断	镜像和容量由 IDF build，报文边界有主机测试；运行资源和电气表现留实机
+docs/firmware-implementation-plan.md	85	物理芯片、丝印、串口、四色和边框，上板后确定分区	不可自动化判断	默认分区和诊断项在配置；实物检查留操作指南
+docs/firmware-implementation-plan.md	86	99/99、210 MiB/s、1.24 TiB、长名字、零量和扫码	可强制执行	host.c 与 display-host.c 压力、单位和 QR 像素；扫码实测
+docs/firmware-implementation-plan.md	87	iOS/Android、扫码和手动、错密码、回路由、局域网改地址及重启保留	不可自动化判断	上板操作指南内的实测步骤
+docs/firmware-implementation-plan.md	88	用同快照交叉验证；分块、连续帧、坏 JSON、静默连接、回滚	可强制执行	host.c 样本输入与边界、feed 时钟测试；真实传输和回滚还需台架
+docs/firmware-implementation-plan.md	89	24 小时堆监测，断 Wi-Fi/WSS、首份恢复、桌面视距与配色	不可自动化判断	保留实机验收，编译和纯主机像素无法测
+docs/fleet-display-ui-review.md	3	独立文件与 demo 内嵌片段一致	可强制执行	preview/check-embedded.py 检查逐字一致
+docs/fleet-display-ui-review.md	4–6	板卡尺寸、业务上行优先、评审日期	代码或类型已表达	尺寸在 panel.h，上行优先在 renderer；日期归证据档
+docs/fleet-display-ui-review.md	13–16	单屏信息取舍、原预览层次、状态与配色评语	不可自动化判断	实机扫读需现场验证，其余设计已演化；移除历史评语
+docs/fleet-display-ui-review.md	24–32	小字号、缩窄和三项资源值重叠；建议改字号和省略标签	可强制执行	当前固件使用实际位图并已取消资源峰值行；旧预览行号和选项删除
+docs/fleet-display-ui-review.md	34–40	速率固定 KiB/s、单位不一致；按 4 字符与 IEC 单位缩短	可强制执行	fleet_quantity 与 host.c/真实渲染压力检查；旧卡片描述过时
+docs/fleet-display-ui-review.md	42–48	双位数在线数与 ONLINE/STALE 相撞；测宽或短标签	可强制执行	测宽和 ON fallback 已在显示代码；99 节点像素和自动快照检查
+docs/fleet-display-ui-review.md	50–57	今日总量与分量大数溢出、分项应自带单位及对齐	可强制执行	display format_fleet/quantity_text；压力覆盖 1.24 TiB、uint64 最大和总量饱和
+docs/fleet-display-ui-review.md	63–71	TX 的视觉权重、左右顺序和 TOP 归属	可强制执行	实际固件的 TX 中央、实时 TOP 和今天区域以代码与屏幕状态测试为准
+docs/fleet-display-ui-review.md	73–82	离线颜色、显示具体节点名并避免重复；无到期时不占屏	可强制执行	现有 renderer 与离线状态、长名、增量测试；上线到期提示仅作实验任务
+docs/fleet-display-ui-review.md	84–93	断流年龄与退灰、资源阈值、零速/空态 TOP	可强制执行	断流渲染和新鲜度边界由测试覆盖；资源阈值建议对应已移除的模块
+docs/fleet-display-ui-review.md	99–104	TX 黄色和告警黄色在 RGB565 上相似，要调整映射	不可自动化判断	当前不同 RGB565 颜色已编码；物理面板色差以实测
+docs/fleet-display-ui-review.md	106–115	TN 侧视与亮度、箭头兼容、基线和字号排布	不可自动化判断	位图和色板在实现；侧视和可读性在硬件验收
+docs/fleet-display-ui-review.md	123–128	正常、流量/节点数压力、高负载、离线多台、断流非实时和全空	可强制执行	压力与状态转移测试；删除已没有峰值行的旧案例；物理阅读仍现场测
+firmware/README.md	3	架构、面板、RGB565、默认端点与总览定义	代码或类型已表达	源清单、配置、fleet_snapshot_t 和实际绘制，删除复述
+firmware/README.md	5	ESP32-C3 v0.4、4 MB、设备串口重新枚举	不可自动化判断	保留板卡事实和串口动态性
+firmware/README.md	9–13	构建命令、ESP-IDF 5.5.x 与实测版本	可强制执行	make firmware、CI 镜像精确锁定 5.5.4
+firmware/README.md	15	板级 Menuconfig 默认脚/时钟/色序、背光和旧 ST7735B 选项	代码或类型已表达	Kconfig.projbuild 独立权威；人工板卡指南只留相关入口与接线实际观察
+firmware/README.md	17	先四色、边框、方向诊断，完成后恢复正常镜像	不可自动化判断	需要实屏确认，保留诊断项名称和验收动作
+firmware/README.md	19–23	串口 flash/monitor、应用与全量镜像，保留 NVS 需一致分区	不可自动化判断	操作命令保留；全量覆盖影响已有配置，需实际部署决策
+firmware/README.md	27–29	Wi-Fi 配网与 BOOT 管理、配对窗口和新端点回滚	不可自动化判断	真实用户的最小操作保留，窗口计时、验证和回滚逻辑由代码负责
+firmware/README.md	33–37	主机命令、样本行为、分帧/解析/QR 已验证列表	可强制执行	make check 统一执行，主机测试保留样本模式并新增真实 C 渲染几何检查
+firmware/README.md	39	日志、浏览器的链接状态和实机验收	不可自动化判断	sdkconfig 日志及 API 已表达；保留真实实机配网与长跑检验
+firmware/README.md	41	SPI 寄存器、字库、coreJSON 来源和许可	代码或类型已表达	panel.c、font_readable.h 和 corejson/LICENSE；删除说明重复内容

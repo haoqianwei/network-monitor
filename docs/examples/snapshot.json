@@ -1,0 +1,17 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "name": "demo-1",
+      "online": true,
+      "metrics": {"net_rx": 1024, "net_tx": 2048},
+      "day_rx": 4096,
+      "day_tx": 8192
+    },
+    {
+      "id": 2,
+      "name": "demo-2",
+      "online": false
+    }
+  ]
+}

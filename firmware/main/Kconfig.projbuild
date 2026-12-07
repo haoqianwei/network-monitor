@@ -1,0 +1,79 @@
+menu "Desk Monitor Board"
+
+config DESK_LCD_SCLK
+    int "LCD SPI clock GPIO"
+    default 4
+
+config DESK_LCD_MOSI
+    int "LCD SPI data GPIO"
+    default 8
+
+config DESK_LCD_CS
+    int "LCD chip select GPIO"
+    default 3
+
+config DESK_LCD_DC
+    int "LCD command/data GPIO"
+    default 2
+
+config DESK_LCD_RST
+    int "LCD reset GPIO"
+    default 1
+
+config DESK_LCD_BACKLIGHT
+    int "LCD backlight GPIO (-1 for hardware-powered backlight)"
+    range -1 21
+    default 10
+    help
+        Set this to the GPIO connected to the module's LED/BL input or backlight driver.
+        Leave it at -1 if the backlight is wired to a fixed supply.
+
+config DESK_LCD_BACKLIGHT_ACTIVE_LOW
+    bool "LCD backlight is active low"
+    depends on DESK_LCD_BACKLIGHT >= 0
+    default n
+
+config DESK_LCD_CLOCK_MHZ
+    int "SPI clock in MHz"
+    range 1 40
+    default 4
+
+config DESK_LCD_INIT_ST7735B
+    bool "Use legacy ST7735B initialization"
+    default n
+    help
+        The default uses the ST7735R/S power and frame-control sequence.
+        Enable this for a panel requiring the legacy ST7735B sequence.
+
+config DESK_LCD_X_OFFSET
+    int "LCD column offset"
+    range 0 4
+    default 0
+
+config DESK_LCD_Y_OFFSET
+    int "LCD row offset"
+    range 0 4
+    default 0
+
+config DESK_LCD_BGR
+    bool "Panel uses BGR order"
+    default y
+
+config DESK_LCD_ROTATE_180
+    bool "Rotate display by 180 degrees"
+    default n
+
+config DESK_LCD_INVERT
+    bool "Panel requires inverted colors"
+    default n
+
+config DESK_BUTTON
+    int "Active-low configuration button GPIO (-1 disables)"
+    range -1 21
+    default 9
+
+config DESK_PANEL_TEST
+    bool "Boot into an LCD color and border diagnostic"
+    default n
+
+endmenu

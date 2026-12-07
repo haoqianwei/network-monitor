@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>桌面监控屏配置</title>
+<style>
+  :root { color-scheme:light dark; font-family:system-ui,sans-serif; background:light-dark(#edf3f4,#091114); color:light-dark(#142629,#eff6f3) }
+  * { box-sizing:border-box }
+  body { margin:0; padding:22px 16px }
+  main { width:min(100%,480px); margin:auto; padding:24px; border:1px solid light-dark(#bed0d2,#34515a); border-radius:18px; background:light-dark(#fff,#122128) }
+  h1 { font-size:1.45rem; margin:0 0 .8rem }
+  p { margin:.65rem 0; line-height:1.5 }
+  #status { border-inline-start:3px solid light-dark(#087368,#83f6bc); padding-inline-start:.7rem }
+  [hidden] { display:none!important }
+  form { display:grid; gap:14px; margin-top:18px }
+  label { display:grid; gap:6px; font-weight:600 }
+  input,button { font:inherit; min-height:44px; border:1px solid light-dark(#aebfc2,#51707a); border-radius:9px; padding:10px; min-width:0 }
+  button { color:#102825; background:#83f6bc; font-weight:700 }
+  button.secondary { background:transparent; color:inherit }
+  button:disabled { opacity:.6 }
+  a { color:light-dark(#086b63,#8af0df) }
+  small { display:block; overflow-wrap:anywhere }
+</style>
+<main>
+  <h1>桌面监控屏配置</h1>
+  <p id="status" role="status">正在读取设备状态…</p>
+  <p id="connection" hidden></p>
+  <p id="address" hidden>局域网地址 <a id="ip"></a></p>
+  <p id="hint" hidden>长按设备的 BOOT 键约 2 秒，输入屏上的配对码即可实时修改。</p>
+  <small id="endpoint"></small>
+  <form id="form" hidden>
+    <label id="ssid-label" hidden>2.4 GHz Wi‑Fi 名称
+      <input id="ssid" maxlength="32" autocomplete="off">
+    </label>
+    <label id="password-label" hidden>Wi‑Fi 密码
+      <input id="password" type="password" maxlength="64" autocomplete="new-password">
+    </label>
+    <label id="pin-label" hidden>屏幕配对码
+      <input id="pin" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off">
+    </label>
+    <label>WSS 地址
+      <input id="url" type="url" maxlength="255" spellcheck="false" autocapitalize="off">
+    </label>
+    <button id="save" type="submit">保存</button>
+    <button id="wifi" class="secondary" type="button" hidden>重新配网</button>
+  </form>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const form = $('form');
+  let setup = false;
+  let busy = false;
+  let saving = false;
+  let notice = '';
+  let noticeUntil = 0;
+  let reading = false;
+
+  function show(message) {
+    if ($('status').textContent !== message) $('status').textContent = message;
+  }
+
+  async function refresh() {
+    if (reading || saving || document.hidden) return;
+    reading = true;
+    try {
+      const reply = await fetch('/api/status', { cache: 'no-store' });
+      if (!reply.ok) throw Error();
+      const state = await reply.json();
+      setup = state.setup;
+      const savedUrl = state.url || '';
+      const connection = [
+        state.connection,
+        state.rssi < 0 ? 'Wi‑Fi ' + state.rssi + ' dBm' : '',
+        state.sampleAge >= 0 ? '最近更新 ' + state.sampleAge + ' 秒前' : ''
+      ].filter(Boolean);
+      $('connection').hidden = !connection.length;
+      $('connection').textContent = connection.join(' · ');
+      busy = state.busy;
+      $('url').placeholder = savedUrl;
+      $('endpoint').textContent = savedUrl ? '当前地址 ' + savedUrl : '';
+      $('hint').hidden = state.ready || setup;
+      form.hidden = !state.ready && !busy;
+      $('ssid-label').hidden = !setup;
+      $('password-label').hidden = !setup;
+      $('pin-label').hidden = setup;
+      $('wifi').hidden = setup;
+      $('ssid').required = setup;
+      $('pin').required = !setup;
+      $('save').textContent = setup ? '连接 Wi‑Fi' : '测试并保存 WSS';
+      $('save').disabled = $('wifi').disabled = busy || saving;
+      $('address').hidden = !state.ip;
+      if (state.ip) {
+        $('ip').textContent = state.ip;
+        $('ip').href = 'http://' + state.ip + '/';
+      }
+      show(Date.now() < noticeUntil ? notice : state.message || '设备已连接');
+    } catch {
+      if (Date.now() >= noticeUntil) show('暂时联系不到设备。切换 Wi‑Fi 后可重新打开配置页。');
+    } finally {
+      reading = false;
+    }
+  }
+
+  async function send(action) {
+    if (busy || saving) return;
+    if (action === 'wss' && !$('url').value.trim()) {
+      $('url').setCustomValidity('请输入新的 WSS 地址');
+      $('url').reportValidity();
+      return;
+    }
+    const value = { action, pin: $('pin').value, url: $('url').value.trim() };
+    if (action === 'wifi') {
+      value.ssid = $('ssid').value;
+      value.password = $('password').value;
+    }
+    saving = true;
+    $('save').disabled = $('wifi').disabled = true;
+    try {
+      const response = await fetch('/api/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value)
+      });
+      notice = await response.text();
+      noticeUntil = Date.now() + 1800;
+      if (response.ok) {
+        busy = true;
+        $('password').value = '';
+        if (action === 'reconfigure') notice = '请用手机扫描设备屏幕上的新配网二维码。';
+      }
+      show(notice);
+    } catch {
+      show('暂时联系不到设备');
+    } finally {
+      saving = false;
+      $('save').disabled = $('wifi').disabled = busy;
+      refresh();
+    }
+  }
+
+  $('url').addEventListener('input', () => {
+    $('url').setCustomValidity('');
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    send(setup ? 'wifi' : 'wss');
+  });
+  $('wifi').addEventListener('click', () => {
+    if ($('pin').reportValidity()) send('reconfigure');
+  });
+  refresh();
+  setInterval(refresh, 1500);
+})();
+</script>
+</html>
